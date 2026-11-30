@@ -15,6 +15,14 @@
 
 {% block content_title %}
 <h1>{% if add %}Add a photo{% else %}Edit photo{% endif %}</h1>
+<p class="gallery-page-help">
+    {% if add %}
+        Add the photo details and choose how it appears in the gallery.
+    {% else %}
+        Update any details below. Choose a new photo file only if you want to
+        replace the current image.
+    {% endif %}
+</p>
 {% endblock %}
 
 {% block object-tools %}

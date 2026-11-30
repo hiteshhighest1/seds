@@ -114,7 +114,20 @@ class GalleryPhotoAdminTests(TestCase):
         )
         self.assertContains(add_response, 'value="Add photo"')
         self.assertContains(add_response, "Photo description")
+        self.assertContains(add_response, "Photo file")
+        self.assertContains(
+            add_response, "Show on public gallery"
+        )
+        self.assertContains(add_response, "Display position")
         self.assertContains(add_response, "Back to photos")
+        for field_id in (
+            "id_title",
+            "id_alt_text",
+            "id_image",
+            "id_is_published",
+            "id_order",
+        ):
+            self.assertContains(add_response, f'id="{field_id}"')
         self.assertEqual(add_response.content.count(b'name="_save"'), 1)
         self.assertNotContains(add_response, "Save and add another")
         self.assertNotContains(add_response, "Save and continue editing")
@@ -135,12 +148,110 @@ class GalleryPhotoAdminTests(TestCase):
         self.assertEqual(change_response.status_code, 200)
         self.assertContains(change_response, 'value="Save changes"')
         self.assertContains(change_response, "Delete photo")
+        self.assertContains(
+            change_response,
+            "Choose a new image to replace the current photo.",
+        )
+        self.assertContains(
+            change_response,
+            "Leave this empty to keep the current image.",
+        )
+        for field_id in (
+            "id_title",
+            "id_alt_text",
+            "id_image",
+            "id_is_published",
+            "id_order",
+        ):
+            self.assertContains(change_response, f'id="{field_id}"')
         self.assertEqual(change_response.content.count(b'name="_save"'), 1)
         self.assertEqual(
             change_response.content.count(b">Delete photo</a>"), 1
         )
         self.assertNotContains(change_response, "Save and add another")
         self.assertNotContains(change_response, "Save and continue editing")
+
+    def test_staff_can_edit_all_photo_details_and_replace_the_image(self):
+        old_image = "https://example.blob.vercel-storage.com/old-photo.webp"
+        new_image = "https://example.blob.vercel-storage.com/new-photo.webp"
+        photo = GalleryPhoto.objects.create(
+            title="Old title",
+            alt_text="Old description.",
+            image=old_image,
+            is_published=False,
+            order=1,
+        )
+        source = BytesIO()
+        Image.new("RGB", (40, 30), color="navy").save(source, format="JPEG")
+        blob_client = Mock()
+        blob_client.put_blob.return_value = SimpleNamespace(url=new_image)
+
+        with (
+            patch.object(
+                GalleryPhotoStorage, "_uses_blob_storage", return_value=True
+            ),
+            patch.object(
+                GalleryPhotoStorage, "_blob_client", return_value=blob_client
+            ),
+        ):
+            response = self.client.post(
+                reverse("admin:core_galleryphoto_change", args=[photo.pk]),
+                {
+                    "title": "Updated title",
+                    "alt_text": "Updated description.",
+                    "image": SimpleUploadedFile(
+                        "updated.jpg",
+                        source.getvalue(),
+                        content_type="image/jpeg",
+                    ),
+                    "is_published": "on",
+                    "order": "7",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        photo.refresh_from_db()
+        self.assertEqual(photo.title, "Updated title")
+        self.assertEqual(photo.alt_text, "Updated description.")
+        self.assertEqual(photo.image.name, new_image)
+        self.assertTrue(photo.is_published)
+        self.assertEqual(photo.order, 7)
+        blob_client.put_blob.assert_called_once()
+        blob_client.delete_blob.assert_called_once_with(old_image)
+
+    def test_editing_photo_details_without_a_new_file_keeps_current_image(self):
+        image_url = "https://example.blob.vercel-storage.com/current-photo.webp"
+        photo = GalleryPhoto.objects.create(
+            title="Current title",
+            alt_text="Current description.",
+            image=image_url,
+        )
+        blob_client = Mock()
+
+        with (
+            patch.object(
+                GalleryPhotoStorage, "_uses_blob_storage", return_value=True
+            ),
+            patch.object(
+                GalleryPhotoStorage, "_blob_client", return_value=blob_client
+            ),
+        ):
+            response = self.client.post(
+                reverse("admin:core_galleryphoto_change", args=[photo.pk]),
+                {
+                    "title": "Updated title",
+                    "alt_text": "Updated description.",
+                    "is_published": "on",
+                    "order": "3",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        photo.refresh_from_db()
+        self.assertEqual(photo.title, "Updated title")
+        self.assertEqual(photo.image.name, image_url)
+        blob_client.put_blob.assert_not_called()
+        blob_client.delete_blob.assert_not_called()
 
     def test_photo_list_has_a_delete_link_to_confirmation(self):
         photo = GalleryPhoto.objects.create(

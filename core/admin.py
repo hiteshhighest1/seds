@@ -25,9 +25,15 @@ class GalleryPhotoAdminForm(forms.ModelForm):
             "photo will hear this description."
         )
         self.fields["image"].label = "Photo file"
-        self.fields["image"].help_text = (
-            "Choose an image file. It will be optimized for the gallery."
-        )
+        if self.instance.pk:
+            self.fields["image"].help_text = (
+                "Choose a new image to replace the current photo. Leave this "
+                "empty to keep the current image."
+            )
+        else:
+            self.fields["image"].help_text = (
+                "Choose an image file. It will be optimized for the gallery."
+            )
         self.fields["is_published"].label = "Show on public gallery"
         self.fields["is_published"].help_text = (
             "Turn this off to hide the photo without deleting it."
