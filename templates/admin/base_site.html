@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | SEDS Loyola{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'core/admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+<h1 id="site-name">
+    <a href="{% url 'admin:index' %}" class="seds-admin-brand">
+        <img src="{% static 'images/logo.png' %}" alt="">
+        <span>
+            <strong>SEDS Loyola</strong>
+            <small>Gallery administration</small>
+        </span>
+    </a>
+</h1>
+{% endblock %}
+
+{% block userlinks %}
+{% if site_url %}
+<a href="{{ site_url }}">View site</a> /
+{% endif %}
+{% if user.is_active and user.is_staff and user.has_usable_password %}
+<a href="{% url 'admin:password_change' %}">Change password</a> /
+{% endif %}
+<form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+    {% csrf_token %}
+    <button type="submit">Log out</button>
+</form>
+{% endblock %}

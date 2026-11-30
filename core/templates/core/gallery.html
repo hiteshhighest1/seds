@@ -93,13 +93,6 @@
         .gallery-item {
             break-inside: avoid;
             margin-bottom: 1.25rem;
-            opacity: 0;
-            transform: translateY(8px);
-            transition: opacity 0.5s ease, transform 0.5s ease;
-        }
-        .gallery-item.is-loaded {
-            opacity: 1;
-            transform: translateY(0);
         }
         .gallery-item button {
             display: block;
@@ -180,6 +173,9 @@
                 <a href="{% url 'magazine' %}" class="hover:text-starlight brass-hover transition">Magazine</a>
                 <a href="{% url 'gallery' %}" class="text-starlight brass-hover">Gallery</a>
                 <a href="{% url 'contact' %}" class="hover:text-starlight brass-hover transition">Contact</a>
+                {% if user.is_staff %}
+                <a href="{% url 'admin:core_galleryphoto_changelist' %}" class="text-brassLight hover:text-starlight transition">Manage gallery</a>
+                {% endif %}
             </nav>
             <button id="menu-toggle" class="md:hidden text-starlight" aria-label="Open menu" aria-expanded="false">
                 <svg id="menu-icon-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
@@ -191,6 +187,9 @@
             <a href="{% url 'magazine' %}" class="hover:text-starlight transition">Magazine</a>
             <a href="{% url 'gallery' %}" class="text-starlight brass-hover">Gallery</a>
             <a href="{% url 'contact' %}" class="hover:text-starlight transition">Contact</a>
+            {% if user.is_staff %}
+            <a href="{% url 'admin:core_galleryphoto_changelist' %}" class="text-brassLight">Manage gallery</a>
+            {% endif %}
         </div>
     </header>
 
@@ -204,13 +203,31 @@
             <p class="text-lg text-dust font-light max-w-2xl mx-auto leading-relaxed" style="font-family: 'Original Surfer'">
                 Have a look at the memories we captured
             </p>
+            {% if user.is_staff %}
+            <a href="{% url 'admin:core_galleryphoto_changelist' %}" class="inline-flex mt-7 px-5 py-3 rounded border border-brass/50 text-brassLight text-sm hover:bg-brass/10 transition">
+                Manage gallery photos
+            </a>
+            {% endif %}
         </section>
 
         <!-- Gallery grid -->
         <section class="pb-28 px-6 lg:px-10 max-w-7xl mx-auto">
-            <div id="gallery-grid"></div>
+            <div id="gallery-grid">
+                {% for photo in gallery_photos %}
+                <div class="gallery-item">
+                    <button type="button" aria-label="Open photo {{ forloop.counter }}">
+                        <img
+                            src="{{ photo.url }}"
+                            alt="{{ photo.alt_text }}"
+                            loading="{% if forloop.counter <= 2 %}eager{% else %}lazy{% endif %}"
+                            decoding="async"
+                            {% if forloop.first %}fetchpriority="high"{% endif %}>
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
             <p id="gallery-empty" class="hidden text-center text-dust font-light py-16">
-                No photos yet. Add them to <code class="text-starlight">static/images/gallery/</code> as they come in.
+                No photos yet. Use the admin panel to add the first one.
             </p>
         </section>
 
@@ -297,84 +314,20 @@
         })();
     </script>
 
-    <!--
-        Gallery loader: images live at static/images/gallery/ named "1", "2", "3"...
-        with extensions that vary per file. For each number, this tries a short list
-        of extensions in order and keeps whichever one actually loads; numbers with no
-        matching file are skipped entirely, so gaps never show a broken image icon.
-
-        MAX_SLOTS is a generous upper bound, not an exact count — raise it if you add
-        more than this many photos. Numbers past your last real photo just fail
-        every extension and are silently dropped, at the cost of a few extra 404s.
-
-        Note: this relies on Django's default static file storage, which builds the
-        URL without checking the file exists. If the project switches to
-        ManifestStaticFilesStorage (hashed filenames in production), this dynamic
-        lookup won't resolve — the images would need to be passed in from a view instead.
-    -->
     <script>
         (function () {
-            var GALLERY_BASE = "{% static 'images/gallery/' %}";
-            var EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG', 'WEBP'];
-            var MAX_SLOTS = 80;
-
             var grid = document.getElementById('gallery-grid');
             var emptyMsg = document.getElementById('gallery-empty');
-            var loadedImages = []; // { url, alt } in display order, for the lightbox
+            var buttons = Array.from(grid.querySelectorAll('.gallery-item button'));
+            var loadedImages = buttons.map(function (button) {
+                var img = button.querySelector('img');
+                return { url: img.src, alt: img.alt };
+            });
 
-            // Resolves to the working URL for this number, or null if none of the
-            // extensions matched anything.
-            function probe(number) {
-                return new Promise(function (resolve) {
-                    (function tryExt(extIndex) {
-                        if (extIndex >= EXTENSIONS.length) { resolve(null); return; }
-                        var url = GALLERY_BASE + number + '.' + EXTENSIONS[extIndex];
-                        var img = new Image();
-                        img.onload = function () { resolve(url); };
-                        img.onerror = function () { tryExt(extIndex + 1); };
-                        img.src = url;
-                    })(0);
-                });
-            }
+            if (loadedImages.length === 0) emptyMsg.classList.remove('hidden');
 
-            // All numbers are probed in parallel for speed, but nothing is added to
-            // the grid until every result is known — so display order always follows
-            // the numeric filename (1, 2, 3...) regardless of which network request
-            // happened to finish first.
-            var numbers = [];
-            for (var n = 1; n <= MAX_SLOTS; n++) numbers.push(n);
-
-            Promise.all(numbers.map(probe)).then(function (urls) {
-                urls.forEach(function (url, i) {
-                    if (!url) return; // this number had no matching file
-
-                    var number = i + 1;
-                    var item = document.createElement('div');
-                    item.className = 'gallery-item';
-
-                    var btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.setAttribute('aria-label', 'Open photo ' + number);
-
-                    var img = document.createElement('img');
-                    img.src = url;
-                    img.alt = 'SEDS-Loyola gallery photo ' + number;
-                    img.loading = 'lazy';
-                    img.onload = function () { item.classList.add('is-loaded'); };
-
-                    var index = loadedImages.length;
-                    loadedImages.push({ url: url, alt: img.alt });
-                    btn.addEventListener('click', function () { openLightbox(index); });
-
-                    btn.appendChild(img);
-                    item.appendChild(btn);
-                    grid.appendChild(item);
-                });
-
-                if (loadedImages.length === 0) {
-                    emptyMsg.classList.remove('hidden');
-                }
-                initLightbox();
+            buttons.forEach(function (button, index) {
+                button.addEventListener('click', function () { openLightbox(index); });
             });
 
             // Lightbox
@@ -408,20 +361,18 @@
                 showCurrent();
             }
 
-            function initLightbox() {
-                closeBtn.addEventListener('click', closeLightbox);
-                prevBtn.addEventListener('click', function () { step(-1); });
-                nextBtn.addEventListener('click', function () { step(1); });
-                lightbox.addEventListener('click', function (e) {
-                    if (e.target === lightbox) closeLightbox();
-                });
-                document.addEventListener('keydown', function (e) {
-                    if (!lightbox.classList.contains('is-open')) return;
-                    if (e.key === 'Escape') closeLightbox();
-                    if (e.key === 'ArrowLeft') step(-1);
-                    if (e.key === 'ArrowRight') step(1);
-                });
-            }
+            closeBtn.addEventListener('click', closeLightbox);
+            prevBtn.addEventListener('click', function () { step(-1); });
+            nextBtn.addEventListener('click', function () { step(1); });
+            lightbox.addEventListener('click', function (e) {
+                if (e.target === lightbox) closeLightbox();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (!lightbox.classList.contains('is-open')) return;
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowLeft') step(-1);
+                if (e.key === 'ArrowRight') step(1);
+            });
         })();
     </script>
 </body>

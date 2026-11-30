@@ -119,6 +119,9 @@
                 <a href="{% url 'magazine' %}" class="hover:text-starlight brass-hover transition">Magazine</a>
                 <a href="{% url 'gallery' %}" class="hover:text-starlight brass-hover transition">Gallery</a>
                 <a href="{% url 'contact' %}" class="text-starlight brass-hover">Contact</a>
+                {% if user.is_staff %}
+                <a href="{% url 'admin:core_galleryphoto_changelist' %}" class="text-brassLight hover:text-starlight transition">Manage gallery</a>
+                {% endif %}
             </nav>
             <button id="menu-toggle" class="md:hidden text-starlight" aria-label="Open menu" aria-expanded="false">
                 <svg id="menu-icon-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
@@ -130,6 +133,9 @@
             <a href="{% url 'magazine' %}" class="hover:text-starlight transition">Magazine</a>
             <a href="{% url 'gallery' %}" class="hover:text-starlight transition">Gallery</a>
             <a href="{% url 'contact' %}" class="text-starlight brass-hover">Contact</a>
+            {% if user.is_staff %}
+            <a href="{% url 'admin:core_galleryphoto_changelist' %}" class="text-brassLight">Manage gallery</a>
+            {% endif %}
         </div>
     </header>
 

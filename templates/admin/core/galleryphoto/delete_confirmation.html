@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}Delete photo | SEDS Loyola{% endblock %}
+{% block bodyclass %}{{ block.super }} gallery-delete-confirmation{% endblock %}
+{% block content_title %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Gallery home</a>
+    &rsaquo; <a href="{% url 'admin:core_galleryphoto_changelist' %}">Photos</a>
+    &rsaquo; Delete photo
+</div>
+{% endblock %}
+
+{% block content %}
+<section id="content-main" class="gallery-delete-panel">
+    {% if perms_lacking %}
+        <h1>This photo cannot be deleted</h1>
+        <p class="errornote">Your account does not have permission to remove related items.</p>
+        <ul id="deleted-objects">{{ perms_lacking|unordered_list }}</ul>
+    {% elif protected %}
+        <h1>This photo cannot be deleted</h1>
+        <p class="errornote">This photo is still being used by protected items.</p>
+        <ul id="deleted-objects">{{ protected|unordered_list }}</ul>
+    {% else %}
+        <h1>Delete this photo?</h1>
+        <div class="gallery-delete-summary">
+            <img src="{{ object.image.url }}" alt="">
+            <div>
+                <p class="gallery-delete-name">{{ object.title }}</p>
+                <p>This removes the photo from the public gallery. You cannot undo this.</p>
+            </div>
+        </div>
+        <form method="post" class="gallery-delete-form">
+            {% csrf_token %}
+            <input type="hidden" name="post" value="yes">
+            {% if is_popup %}<input type="hidden" name="{{ is_popup_var }}" value="1">{% endif %}
+            {% if to_field %}<input type="hidden" name="{{ to_field_var }}" value="{{ to_field }}">{% endif %}
+            <button type="submit" class="gallery-danger-button">Delete photo</button>
+            <a class="button gallery-keep-button" href="{% url 'admin:core_galleryphoto_change' object.pk %}">Keep photo</a>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

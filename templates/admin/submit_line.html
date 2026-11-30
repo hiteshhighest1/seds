@@ -1,0 +1,13 @@
+{% load admin_urls %}
+<div class="submit-row gallery-submit-row">
+    {% if show_save %}
+        <input
+            type="submit"
+            value="{% if add %}Add photo{% else %}Save changes{% endif %}"
+            class="default"
+            name="_save"
+        >
+    {% endif %}
+    {% url opts|admin_urlname:'changelist' as changelist_url %}
+    <a href="{% add_preserved_filters changelist_url %}" class="closelink">Back to photos</a>
+</div>

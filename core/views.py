@@ -4,6 +4,9 @@ from django.contrib import messages
 from django.conf import settings
 from django.http import HttpResponse
 
+from .models import GalleryPhoto
+
+
 def sitemap_xml(request):
     base_url = "https://sedsloyola.vercel.app"
 
@@ -41,7 +44,14 @@ def index_view(request):
     return render(request, 'core/index.html')
 
 def gallery_view(request):
-    return render(request, 'core/gallery.html')
+    photos = [
+        {
+            "url": photo.image.url,
+            "alt_text": photo.alt_text,
+        }
+        for photo in GalleryPhoto.objects.filter(is_published=True)
+    ]
+    return render(request, "core/gallery.html", {"gallery_photos": photos})
 
 def magazine_view(request):
     return render(request, 'core/magazine.html')

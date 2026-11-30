@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}Gallery administration | SEDS Loyola{% endblock %}
+{% block bodyclass %}{{ block.super }} gallery-dashboard{% endblock %}
+{% block content_title %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+
+{% block content %}
+<section class="gallery-dashboard-intro">
+    <div>
+        <h1>Manage the gallery</h1>
+        <p>Add photos or update what visitors see on the public gallery.</p>
+    </div>
+    <div class="gallery-dashboard-actions">
+        <a class="button default" href="{% url 'admin:core_galleryphoto_add' %}">Add a photo</a>
+        <a class="button" href="{% url 'admin:core_galleryphoto_changelist' %}">Manage photos</a>
+    </div>
+</section>
+
+<section class="gallery-dashboard-guide" aria-labelledby="gallery-guide-title">
+    <h2 id="gallery-guide-title">Visible to visitors</h2>
+    <p>Photos marked “Shown” appear on the public gallery. Hidden photos stay here until you choose to delete them.</p>
+</section>
+{% endblock %}
