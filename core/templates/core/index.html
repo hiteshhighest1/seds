@@ -488,10 +488,37 @@
 
         const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+        const getEarthLayout = () => {
+            const isPortraitPhone = window.innerWidth <= 640
+                && window.innerHeight > window.innerWidth;
+            return isPortraitPhone
+                ? {
+                    startX: 2.8,
+                    startY: -4.8,
+                    startZoom: 8.5,
+                    scale: 0.82,
+                    scrollTravel: 3.4
+                }
+                : { startX: 5, startY: 0, startZoom: 7.5, scale: 1, scrollTravel: 8 };
+        };
+
+        let earthLayout = getEarthLayout();
+
         // 3D Scene Setup
         const canvas = document.getElementById('space-canvas');
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const cameraFov = 75;
+        const cameraHalfHeight = earthLayout.startZoom
+            * Math.tan(THREE.MathUtils.degToRad(cameraFov / 2));
+        const camera = new THREE.OrthographicCamera(
+            -cameraHalfHeight * window.innerWidth / window.innerHeight,
+            cameraHalfHeight * window.innerWidth / window.innerHeight,
+            cameraHalfHeight,
+            -cameraHalfHeight,
+            0.1,
+            1000
+        );
+        camera.position.z = earthLayout.startZoom;
         const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
 
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -517,9 +544,9 @@
         scene.add(starField);
 
         const earthGroup = new THREE.Group();
-        // Start at the same position the scroll-choreography targets at scrollPercent = 0,
-        // so the Earth doesn't jump from center-screen to the right on page load.
-        earthGroup.position.set(5, 0, 0);
+        // Match the opening scroll position so the Earth stays in place on load.
+        earthGroup.position.set(earthLayout.startX, earthLayout.startY, 0);
+        earthGroup.scale.setScalar(earthLayout.scale);
         scene.add(earthGroup);
 
         const textureLoader = new THREE.TextureLoader();
@@ -568,7 +595,6 @@
         earthGroup.add(atmosMesh);
 
         earthGroup.rotation.z = 0.41;
-        camera.position.z = 7.5;
 
         let scrollPercent = 0;
         let threeMouseX = 0;
@@ -600,13 +626,17 @@
                 cloudMesh.rotation.y = elapsedTime * 0.02;
             }
 
-            const targetPosX = 5.0 - (scrollPercent * 8.0);
-            const targetPosY = Math.sin(scrollPercent * Math.PI * 2) * 0.2;
-            const targetZoom = 7.5 - (scrollPercent * 2);
+            const targetPosX = earthLayout.startX
+                - (scrollPercent * earthLayout.scrollTravel);
+            const targetPosY = earthLayout.startY
+                + Math.sin(scrollPercent * Math.PI * 2) * 0.2;
+            const targetZoom = earthLayout.startZoom - (scrollPercent * 2);
+            const targetCameraZoom = earthLayout.startZoom / targetZoom;
 
             earthGroup.position.x += (targetPosX - earthGroup.position.x) * 0.04;
             earthGroup.position.y += (targetPosY - earthGroup.position.y) * 0.04;
-            camera.position.z += (targetZoom - camera.position.z) * 0.04;
+            camera.zoom += (targetCameraZoom - camera.zoom) * 0.04;
+            camera.updateProjectionMatrix();
 
             renderer.render(scene, camera);
         }
@@ -614,7 +644,17 @@
         animate();
 
         window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
+            earthLayout = getEarthLayout();
+            earthGroup.scale.setScalar(earthLayout.scale);
+            const aspect = window.innerWidth / window.innerHeight;
+            const halfHeight = earthLayout.startZoom
+                * Math.tan(THREE.MathUtils.degToRad(cameraFov / 2));
+            camera.left = -halfHeight * aspect;
+            camera.right = halfHeight * aspect;
+            camera.top = halfHeight;
+            camera.bottom = -halfHeight;
+            camera.zoom = earthLayout.startZoom
+                / (earthLayout.startZoom - scrollPercent * 2);
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
